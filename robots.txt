@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://gezmaauto.co.za/sitemap.xml
