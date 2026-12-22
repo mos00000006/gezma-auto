@@ -1,3 +1,116 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
-<title>GEZMA AUTO | Staff Portal</title><style>*{box-sizing:border-box}body{font:16px system-ui;background:#10141b;color:#eee;margin:0}header,main{padding:24px;max-width:1000px;margin:auto}header{border-bottom:1px solid #444}section,article{background:#202631;padding:20px;border-radius:12px;margin:12px 0}input,select,textarea,button{font:inherit;padding:12px;border-radius:6px;border:1px solid #555;background:#131923;color:white;width:100%;margin:5px 0}button{background:#c9a45a;color:#111;font-weight:700;cursor:pointer}label{display:block;margin-top:8px}small{color:#ccc}[hidden]{display:none!important}a{color:#e7c681}img{max-width:120px;border-radius:6px}</style><header><b>GEZMA AUTO</b> / Staff Portal</header><main><p id="msg" role="status"></p><section id="login"><h2>Staff sign in</h2><form id="signin"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button>Sign in</button></form></section><div id="panel" hidden><button id="logout">Sign out</button><section><h2>Add vehicle</h2><form id="add"><label>Make<input name="make" required maxlength="80"></label><label>Model<input name="model" required maxlength="120"></label><label>Year<input name="year" type="number" min="1900" max="2100" required></label><label>Price (R)<input name="price" type="number" min="0" step="0.01" required></label><label>Mileage (km)<input name="mileage" type="number" min="0" required></label><label>Transmission<input name="transmission"></label><label>Colour<input name="colour"></label><label>Description<textarea name="summary" maxlength="3000"></textarea></label><label>Photos<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label><button>Publish vehicle</button></form></section><h2>Inventory</h2><div id="inventory"></div></div><p><a href="/">Back to showroom</a></p></main><script type="module">import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.4';const db=createClient('https://hmsvyzwomfalpfsmbuii.supabase.co','sb_publishable_aczwK9FQMl7Ie8oaLCMa7g_6NIdyAYW');const $=id=>document.getElementById(id);const say=x=>$('msg').textContent=x;const check=r=>{if(r.error)throw r.error;return r.data};let user;async function load(){const rows=check(await db.from('vehicles').select('*').eq('archived',false).order('created_at',{ascending:false}));$('inventory').replaceChildren();for(const v of rows){const a=document.createElement('article');const h=document.createElement('h3');h.textContent=v.year+' '+v.make+' '+v.model;a.append(h);const f=document.createElement('form');for(const k of ['make','model','year','price','mileage','transmission','colour','summary']){const l=document.createElement('label');l.textContent=k;const i=document.createElement('input');i.name=k;i.value=v[k]??'';if(['year','price','mileage'].includes(k)){i.type='number';i.min='0';i.step=k==='price'?'0.01':'1'}l.append(i);f.append(l)}const s=document.createElement('select');s.name='status';for(const status of ['Available','Reserved','Sold'])s.add(new Option(status,status));s.value=v.status;f.append(s);const b=document.createElement('button');b.textContent='Save changes';f.append(b);f.onsubmit=async e=>{e.preventDefault();try{const d=Object.fromEntries(new FormData(f));check(await db.from('vehicles').update(d).eq('id',v.id).select('id').single());say('Vehicle updated');await load()}catch(e){say(e.message)}};a.append(f);$('inventory').append(a)}}async function start(){user=check(await db.auth.getUser()).user;if(!user)return;const staff=check(await db.from('staff_members').select('role,active').eq('user_id',user.id).maybeSingle());if(!staff?.active){await db.auth.signOut();throw Error('Staff account not linked or authorised. Contact the owner.')} $('login').hidden=true;$('panel').hidden=false;await load()}$('signin').onsubmit=async e=>{e.preventDefault();try{check(await db.auth.signInWithPassword(Object.fromEntries(new FormData(e.target))));e.target.reset();await start();say('Signed in')}catch(e){say(e.message)}};$('logout').onclick=async()=>{await db.auth.signOut();location.reload()};$('add').onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;try{const d=Object.fromEntries(new FormData(f));const files=[...f.elements.photos.files];if(!files.length||files.length>20||files.some(x=>x.size>5000000||!['image/jpeg','image/png','image/webp'].includes(x.type)))throw Error('Choose 1–20 JPG, PNG or WebP photos under 5 MB each');const photos=[];for(const file of files){const path=user.id+'/'+crypto.randomUUID()+'.'+({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type]);check(await db.storage.from('vehicle-photos').upload(path,file));photos.push(db.storage.from('vehicle-photos').getPublicUrl(path).data.publicUrl)}d.photos=photos;d.id=crypto.randomUUID();d.status='Available';d.transmission=d.transmission||'Not specified';d.colour=d.colour||'Not specified';check(await db.from('vehicles').insert(d));f.reset();say('Vehicle published');await load()}catch(e){say(e.message)}finally{b.disabled=false}};db.auth.getSession().then(r=>{if(r.data.session)start().catch(e=>say(e.message))});</script></html>
+<title>GEZMA AUTO | Staff Portal</title><style>*{box-sizing:border-box}body{font:16px system-ui;background:#10141b;color:#eee;margin:0}header,main{padding:24px;max-width:1000px;margin:auto}header{border-bottom:1px solid #444}section,article{background:#202631;padding:20px;border-radius:12px;margin:12px 0}input,select,textarea,button{font:inherit;padding:12px;border-radius:6px;border:1px solid #555;background:#131923;color:white;width:100%;margin:5px 0}button{background:#c9a45a;color:#111;font-weight:700;cursor:pointer}label{display:block;margin-top:8px}small{color:#ccc}[hidden]{display:none!important}a{color:#e7c681}img{max-width:120px;border-radius:6px}button:disabled{opacity:.65;cursor:wait}#publishStatus[data-kind="error"]{color:#ffaca8}#publishStatus[data-kind="success"]{color:#9decb2}</style><header><b>GEZMA AUTO</b> / Staff Portal</header><main><p id="msg" role="status"></p><section id="login"><h2>Staff sign in</h2><form id="signin"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button>Sign in</button></form></section><div id="panel" hidden><button id="logout">Sign out</button><section><h2>Add vehicle</h2><form id="add"><label>Make<input name="make" required maxlength="80"></label><label>Model<input name="model" required maxlength="120"></label><label>Year<input name="year" type="number" min="1900" max="2100" required></label><label>Price (R)<input name="price" type="number" min="0" step="0.01" required></label><label>Mileage (km)<input name="mileage" type="number" min="0" required></label><label>Transmission<input name="transmission" maxlength="100"></label><label>Colour<input name="colour" maxlength="100"></label><label>Description<textarea name="summary" maxlength="3000"></textarea></label><label>Photos<input name="photos" type="file" accept="image/*" multiple required><small>Choose up to 20 photos. Large photos are automatically resized for the website.</small></label><button>Publish vehicle</button><p id="publishStatus" role="status" aria-live="polite" style="overflow-wrap:anywhere"></p></form></section><h2>Inventory</h2><div id="inventory"></div></div><p><a href="/">Back to showroom</a></p></main><script type="module">import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.4';const db=createClient('https://hmsvyzwomfalpfsmbuii.supabase.co','sb_publishable_aczwK9FQMl7Ie8oaLCMa7g_6NIdyAYW');const $=id=>document.getElementById(id);const say=x=>$('msg').textContent=x;const check=r=>{if(r.error)throw r.error;return r.data};let user;async function load(){const rows=check(await db.from('vehicles').select('*').eq('archived',false).order('created_at',{ascending:false}));$('inventory').replaceChildren();for(const v of rows){const a=document.createElement('article');const h=document.createElement('h3');h.textContent=v.year+' '+v.make+' '+v.model;a.append(h);const f=document.createElement('form');for(const k of ['make','model','year','price','mileage','transmission','colour','summary']){const l=document.createElement('label');l.textContent=k;const i=document.createElement('input');i.name=k;i.value=v[k]??'';if(['year','price','mileage'].includes(k)){i.type='number';i.min='0';i.step=k==='price'?'0.01':'1'}l.append(i);f.append(l)}const s=document.createElement('select');s.name='status';for(const status of ['Available','Reserved','Sold'])s.add(new Option(status,status));s.value=v.status;f.append(s);const b=document.createElement('button');b.textContent='Save changes';f.append(b);f.onsubmit=async e=>{e.preventDefault();try{const d=Object.fromEntries(new FormData(f));check(await db.from('vehicles').update(d).eq('id',v.id).select('id').single());say('Vehicle updated');await load()}catch(e){say(e.message)}};a.append(f);$('inventory').append(a)}}async function start(){user=check(await db.auth.getUser()).user;if(!user)return;const staff=check(await db.from('staff_members').select('role,active').eq('user_id',user.id).maybeSingle());if(!staff?.active){await db.auth.signOut();throw Error('Staff account not linked or authorised. Contact the owner.')} $('login').hidden=true;$('panel').hidden=false;await load()}$('signin').onsubmit=async e=>{e.preventDefault();try{check(await db.auth.signInWithPassword(Object.fromEntries(new FormData(e.target))));e.target.reset();await start();say('Signed in')}catch(e){say(e.message)}};$('logout').onclick=async()=>{await db.auth.signOut();location.reload()};// Keep uploaded photos safely below the bucket's 3 MiB limit, including upload overhead.
+const PHOTO_MAX_BYTES = 2_500_000;
+async function preparePhoto(file) {
+  if (!file || !file.size) throw new Error('The selected photo is empty.');
+  const url = URL.createObjectURL(file);
+  let img, canvas;
+  try {
+    img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error('Cannot read this image. Choose a JPG, PNG or WebP photo.'));
+      img.src = url;
+    });
+    if (!img.naturalWidth || !img.naturalHeight) throw new Error('Invalid image dimensions.');
+    // Decode in the browser so iPhone photos supported by the device can be converted too.
+    const scale = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight));
+    canvas = document.createElement('canvas');
+    for (let i = 0; i < 4; i++) {
+      const reduction = scale * Math.pow(0.75, i);
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * reduction));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * reduction));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Your browser could not prepare the photo.');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.88, 0.76, 0.64]) {
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+        if (blob && blob.size > 0 && blob.size <= PHOTO_MAX_BYTES && blob.type === 'image/jpeg') return blob;
+      }
+    }
+    throw new Error('Photo could not be resized. Try a smaller image.');
+  } finally {
+    if (canvas) { canvas.width = 1; canvas.height = 1; }
+    URL.revokeObjectURL(url);
+  }
+}
+const publishStatus = (message, kind = '') => {
+  const el = $('publishStatus');
+  el.textContent = message;
+  el.dataset.kind = kind;
+};
+$('add').onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, b = f.querySelector('button');
+  if (b.disabled) return;
+  const uploaded = [];
+  const bucket = db.storage.from('vehicle-photos');
+  let stage = 'validation', id, inserted = false;
+  b.disabled = true;
+  b.setAttribute('aria-busy','true');
+  try {
+    const files = Array.from(f.elements.photos.files);
+    if (!files.length || files.length > 20) throw new Error('Choose between 1 and 20 photos.');
+    const d = Object.fromEntries(new FormData(f));
+    d.make = d.make.trim(); d.model = d.model.trim();
+    if (!d.make || !d.model) throw new Error('Enter a make and model.');
+    d.year = Number(d.year); d.price = Number(d.price); d.mileage = Number(d.mileage);
+    d.transmission = d.transmission.trim() || 'Not specified';
+    d.colour = d.colour.trim() || 'Not specified';
+    d.summary = d.summary.trim();
+    id = crypto.randomUUID(); d.id = id; d.status = 'Available';
+    const photos = [];
+    for (let i = 0; i < files.length; i++) {
+      stage = 'photo ' + (i + 1);
+      publishStatus('Preparing photo ' + (i + 1) + ' of ' + files.length + '…');
+      const photo = await preparePhoto(files[i]);
+      publishStatus('Uploading photo ' + (i + 1) + ' of ' + files.length + '…');
+      const path = user.id + '/' + id + '-' + (i + 1) + '.jpg';
+      check(await bucket.upload(path, photo, {contentType:'image/jpeg',cacheControl:'3600',upsert:false}));
+      uploaded.push(path);
+      photos.push({src:bucket.getPublicUrl(path).data.publicUrl,label:i === 0 ? 'Main vehicle photograph' : 'Vehicle photograph ' + (i + 1)});
+    }
+    d.photos = photos;
+    stage = 'save';
+    publishStatus('Saving vehicle to the showroom…');
+    const saved = check(await db.from('vehicles').insert(d).select('id,status').single());
+    if (!saved || saved.id !== id) throw new Error('Vehicle save could not be confirmed.');
+    inserted = true;
+    f.reset();
+    publishStatus('Vehicle published successfully. It will appear on the public website shortly.', 'success');
+    say('Vehicle published');
+    try { await load(); } catch { say('Vehicle published. Refresh the inventory list to view it.'); }
+  } catch (err) {
+    // If a save request returned an error, check whether it actually committed before cleaning up.
+    // A network interruption after a commit must never result in deleting a real listing's photos.
+    let safeCleanup = stage !== 'save';
+    if (stage === 'save' && !inserted && id) {
+      try {
+        const result = await db.from('vehicles').select('id').eq('id',id).maybeSingle();
+        if (!result.error && result.data?.id === id) {
+          inserted = true;
+          f.reset();
+          publishStatus('Vehicle published successfully. Check the public showroom.', 'success');
+          say('Vehicle published');
+          try { await load(); } catch { say('Vehicle published. Refresh the inventory list to view it.'); }
+          return;
+        }
+        // Only clean up for a confirmed database rejection and a successful absence check.
+        safeCleanup = !result.error && !result.data && typeof err?.code === 'string' && /^(22|23|42)/.test(err.code);
+      } catch { safeCleanup = false; }
+    }
+    if (safeCleanup && uploaded.length) {
+      try { await bucket.remove(uploaded); } catch { /* best-effort cleanup of this attempt only */ }
+    }
+    const detail = String(err?.message || 'Unexpected upload error').replace(/\.+$/, '');
+    publishStatus((stage === 'save' ? 'Could not confirm vehicle publishing' : 'Could not publish (' + stage + ')') + ': ' + detail + '. Your form has been retained. ' + (stage === 'save' && !safeCleanup ? 'Check the inventory before retrying.' : 'Please try again.'), 'error');
+    say('Vehicle publishing needs attention.');
+  } finally {
+    b.disabled = false;
+    b.removeAttribute('aria-busy');
+  }
+};
+db.auth.getSession().then(r=>{if(r.data.session)start().catch(e=>say(e.message))});</script></html>
